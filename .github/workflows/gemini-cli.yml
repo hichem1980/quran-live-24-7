@@ -37,8 +37,12 @@ jobs:
               }
             }
           prompt: |
-            عدّل بناء BASE_BG في stream.py فقط:
-            1. حمّل صورة الإطار من الرابط الكامل لـ FRAME_URL بقياس (1280, 720) بصيغة RGB (مع الرجوع إلى draw_background إذا فشل التحميل).
-            2. حوّل البكسلات الفاتحة (r > 225 وg > 225 وb > 225) إلى BG_COLOR = (7, 20, 17).
-            3. لا تعدّل render_ayah أو حلقة السور الآن. شغّل python -m py_compile stream.py ثم git add stream.py && git commit -m "Load ornate frame into BASE_BG" && git push.
+             عدّل بناء BASE_BG في stream.py فقط:
+             1. عرّف FRAME_URL بالقيمة الموجودة في السطر التالي كما هي حرفياً:
+                https://d26e3f10zvrezp.cloudfront.net/Gallery/5c0545b8-e510-4788-84c1-61ec7d430743-576x1024.webp
+             2. حمّل صورة الإطار من FRAME_URL بقياس (1280, 720) بصيغة RGB (مع الرجوع إلى draw_background إذا فشل التحميل).
+             3. حوّل البكسلات الفاتحة (r > 225 وg > 225 وb > 225) إلى BG_COLOR = (7, 20, 17).
+             4. لا تعدّل render_ayah أو حلقة السور الآن. شغّل python -m py_compile stream.py ثم git add stream.py && git commit -m "Load ornate frame into BASE_BG" && git push.
+
+            
             
