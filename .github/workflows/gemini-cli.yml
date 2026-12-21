@@ -37,10 +37,8 @@ jobs:
               }
             }
           prompt: |
-            عدّل حلقة السور وrender_ayah في stream.py فقط:
-            1. اجلب التفسير الميسّر للسورة من نفس API_BASE عبر الإصدار ar.muyassar (مع قائمة فارغة احتياطية عند الخطأ).
-            2. وزّع النص باتجاه RTL داخل النوافذ الثلاث: الوسطى للآية (x من 330 إلى 950، حجم 40px)، اليسرى لعنوان التفسير الميسّر ونصه (x من 115 إلى 300، حجم 20px، حد أقصى 8 أسطر مع قصّ الزائد بـ "...")، واليمنى لعنوان القرآن الكريم واسم السورة ورقم الآية واسم القارئ (x من 980 إلى 1165، حجم 21px).
-            3. تأكّد أن قيمة FRAME_URL في stream.py هي الرابط الكامل للصورة (وليس اسم النطاق المختصر فقط).
-            4. لا تلمس Secrets، شغّل python -m py_compile stream.py ثم git add stream.py && git commit -m "Add tafsir and 3-panel layout" && git push.
-
-      
+            عدّل stream.py فقط لإصلاح تخطّي الآيات الصامت والبدء بالقراء المضمونين:
+            1. في load_rotations(): ضع عناصر FALLBACK_ROTATION أولاً في بداية القائمة (بدءاً بـ ar.alafasy)، ثم أضف بقية القراء العرب من API بعدها دون تكرار identifier.
+            2. داخل حلقة السور بعد print Streaming surah: اطبع print(f"Ayahs count: audio={len(audio_data.get('ayahs', []))}, text={len(text_data.get('ayahs', []))}, tafsir={len(tafsir_ayahs)}", flush=True).
+            3. في استدعاء ffmpeg: غيّر "-loglevel", "error" إلى "-loglevel", "warning"، وإذا لم يكن a_ayah.get("audio") موجوداً أو كان فارغاً فجرّب أول رابط في a_ayah.get("audioSecondary", []).
+            4. لا تلمس Secrets أو تصميم النوافذ الثلاث، شغّل python3 -m py_compile stream.py ثم git add stream.py && git commit -m "Prioritize reliable reciters and log ayah counts" && git push.
