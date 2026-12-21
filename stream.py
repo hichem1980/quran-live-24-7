@@ -18,9 +18,10 @@ API_HOST = "api.alquran.cloud"
 API_BASE = f"https://{API_HOST}/v1/surah"
 FONT_PATH = "/usr/share/fonts/truetype/amiri/Amiri-Regular.ttf"
 
-GOLD_TEXT = (228, 198, 126)
-GOLD_SOFT = (180, 151, 91)
-SHADOW_COLOR = (4, 8, 7)
+GOLD_TEXT = (241, 205, 129)
+GOLD_SOFT = (205, 169, 96)
+GOLD_BRIGHT = (238, 198, 104)
+SHADOW_COLOR = (2, 8, 7)
 BG_COLOR = (7, 20, 17)
 
 ROTATION = [
@@ -33,54 +34,82 @@ ROTATION = [
 def shape(txt):
     return get_display(arabic_reshaper.reshape(txt), base_dir="R")
 
-def draw_star(draw, cx, cy, outer_radius, inner_radius, color):
-    points = []
-    for i in range(16):
-        angle = -math.pi / 2 + i * math.pi / 8
-        radius = outer_radius if i % 2 == 0 else inner_radius
-        points.append((cx + math.cos(angle) * radius, cy + math.sin(angle) * radius))
-    draw.polygon(points, outline=color)
-    draw.ellipse((cx - 2, cy - 2, cx + 2, cy + 2), fill=color)
-
-def draw_centered(draw, text, y, font, fill, shadow=False):
-    visual_text = shape(text)
-    bbox = draw.textbbox((0, 0), visual_text, font=font)
-    x = (1280 - (bbox[2] - bbox[0])) // 2 - bbox[0]
+def draw_rtl(draw, text, y, font, fill, shadow=False):
     if shadow:
-        draw.text((x + 2, y + 2), visual_text, font=font, fill=SHADOW_COLOR)
-    draw.text((x, y), visual_text, font=font, fill=fill)
+        try:
+            draw.text((1180, y + 2), text, font=font, fill=SHADOW_COLOR,
+                      anchor="rt", direction="rtl", language="ar")
+        except (TypeError, AttributeError):
+            visual = shape(text)
+            bbox = draw.textbbox((0, 0), visual, font=font)
+            draw.text((1180 - (bbox[2] - bbox[0]), y + 2), visual,
+                      font=font, fill=SHADOW_COLOR)
 
-def draw_background(img, draw):
+    try:
+        draw.text((1180, y), text, font=font, fill=fill,
+                  anchor="rt", direction="rtl", language="ar")
+    except (TypeError, AttributeError):
+        visual = shape(text)
+        bbox = draw.textbbox((0, 0), visual, font=font)
+        draw.text((1180 - (bbox[2] - bbox[0]), y), visual,
+                  font=font, fill=fill)
+
+def draw_centered(draw, text, y, font, fill):
+    visual = shape(text)
+    bbox = draw.textbbox((0, 0), visual, font=font)
+    x = (1280 - (bbox[2] - bbox[0])) // 2 - bbox[0]
+    draw.text((x, y), visual, font=font, fill=fill)
+
+def draw_diamond(draw, cx, cy, size, color, width=2, filled=False):
+    points = [(cx, cy - size), (cx + size, cy), (cx, cy + size), (cx - size, cy)]
+    draw.polygon(points, outline=color, fill=color if filled else None)
+    inner = size // 2
+    draw.polygon([(cx, cy - inner), (cx + inner, cy), (cx, cy + inner), (cx - inner, cy)],
+                 outline=color)
+
+def draw_gold_frame(draw):
+    draw.rectangle((18, 18, 1262, 702), outline=(92, 70, 32), width=2)
+    draw.rectangle((28, 28, 1252, 692), outline=GOLD_BRIGHT, width=4)
+    draw.rectangle((38, 38, 1242, 682), outline=(137, 105, 50), width=2)
+
+    draw.line((28, 72, 28, 648), fill=GOLD_BRIGHT, width=3)
+    draw.line((1252, 72, 1252, 648), fill=GOLD_BRIGHT, width=3)
+    draw.line((72, 28, 560, 28), fill=GOLD_BRIGHT, width=3)
+    draw.line((720, 28, 1208, 28), fill=GOLD_BRIGHT, width=3)
+    draw.line((72, 692, 560, 692), fill=GOLD_BRIGHT, width=3)
+    draw.line((720, 692, 1208, 692), fill=GOLD_BRIGHT, width=3)
+
+    for cx, cy in [(28, 28), (1252, 28), (28, 692), (1252, 692)]:
+        sx = 1 if cx < 640 else -1
+        sy = 1 if cy < 360 else -1
+        draw.arc((cx - 14 * sx, cy - 14 * sy, cx + 14 * sx, cy + 14 * sy),
+                 start=0, end=360, fill=GOLD_BRIGHT, width=3)
+        draw_diamond(draw, cx, cy, 15, GOLD_BRIGHT, width=2)
+
+    for cx in range(95, 1185, 90):
+        draw_diamond(draw, cx, 28, 7, GOLD_SOFT, width=1)
+        draw_diamond(draw, cx, 692, 7, GOLD_SOFT, width=1)
+    for cy in range(100, 620, 80):
+        draw_diamond(draw, 28, cy, 7, GOLD_SOFT, width=1)
+        draw_diamond(draw, 1252, cy, 7, GOLD_SOFT, width=1)
+
+    draw_diamond(draw, 640, 28, 19, GOLD_BRIGHT, width=3)
+    draw_diamond(draw, 640, 692, 19, GOLD_BRIGHT, width=3)
+    draw_diamond(draw, 28, 360, 19, GOLD_BRIGHT, width=3)
+    draw_diamond(draw, 1252, 360, 19, GOLD_BRIGHT, width=3)
+
+def draw_background(draw):
     for y in range(720):
         shade = y / 719
         color = (7 + int(3 * shade), 20 + int(8 * shade), 17 + int(5 * shade))
         draw.line((0, y, 1279, y), fill=color)
 
-    pattern_color = (25, 45, 37)
-    for cx in range(24, 1280, 128):
-        for cy in range(24, 720, 128):
-            draw_star(draw, cx, cy, 18, 8, pattern_color)
-            draw.polygon(
-                [(cx, cy - 35), (cx + 35, cy), (cx, cy + 35), (cx - 35, cy)],
-                outline=(19, 37, 31),
-            )
+    pattern_color = (24, 44, 36)
+    for cx in range(80, 1280, 145):
+        for cy in range(80, 720, 145):
+            draw_diamond(draw, cx, cy, 25, pattern_color, width=1)
 
-    outer_arch = [
-        (96, 650), (96, 335), (145, 260), (270, 183), (425, 123),
-        (640, 72), (855, 123), (1010, 183), (1135, 260), (1184, 335), (1184, 650),
-    ]
-    inner_arch = [
-        (125, 622), (125, 342), (170, 278), (288, 208), (438, 151),
-        (640, 106), (842, 151), (992, 208), (1110, 278), (1155, 342), (1155, 622),
-    ]
-    draw.polygon(outer_arch, fill=(11, 31, 25), outline=(119, 96, 55), width=3)
-    draw.polygon(inner_arch, fill=(12, 34, 27), outline=(67, 83, 58), width=2)
-    draw.line((155, 594, 155, 350), fill=(53, 70, 50), width=2)
-    draw.line((1125, 594, 1125, 350), fill=(53, 70, 50), width=2)
-    draw_star(draw, 168, 460, 16, 7, (117, 96, 58))
-    draw_star(draw, 1112, 460, 16, 7, (117, 96, 58))
-    draw.line((440, 184, 840, 184), fill=(83, 76, 48), width=2)
-    draw_star(draw, 640, 184, 10, 4, (160, 130, 76))
+    draw_gold_frame(draw)
 
 def fetch_json(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -95,21 +124,25 @@ def download_file(url, dest):
 def render_ayah(text, surah_name, ayah_num, label, out_path):
     img = Image.new("RGB", (1280, 720), color=BG_COLOR)
     draw = ImageDraw.Draw(img)
-    draw_background(img, draw)
-    font_main = ImageFont.truetype(FONT_PATH, 46)
-    font_meta = ImageFont.truetype(FONT_PATH, 26)
-    font_title = ImageFont.truetype(FONT_PATH, 30)
+    draw_background(draw)
 
-    draw_centered(draw, "القرآن الكريم", 126, font_title, GOLD_SOFT)
-    lines = textwrap.wrap(text, width=42)
-    y = 348 - (len(lines) * 35)
+    font_main = ImageFont.truetype(FONT_PATH, 58)
+    font_meta = ImageFont.truetype(FONT_PATH, 34)
+    font_title = ImageFont.truetype(FONT_PATH, 38)
+
+    draw_rtl(draw, "القرآن الكريم", 96, font_title, GOLD_SOFT)
+
+    lines = textwrap.wrap(text, width=34, break_long_words=False,
+                          break_on_hyphens=False)
+    y = 315 - (len(lines) * 41)
     for line in lines:
-        draw_centered(draw, line, y, font_main, GOLD_TEXT, shadow=True)
-        y += 70
+        draw_rtl(draw, line, y, font_main, GOLD_TEXT, shadow=True)
+        y += 82
 
     arabic_number = str(ayah_num).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
-    draw_centered(draw, f"سورة {surah_name}  |  الآية {arabic_number}", 548, font_meta, GOLD_TEXT)
-    draw_centered(draw, f"تلاوة {label}", 587, font_meta, GOLD_SOFT)
+    draw_rtl(draw, f"سورة {surah_name}  |  الآية {arabic_number}", 565,
+             font_meta, GOLD_TEXT)
+    draw_rtl(draw, f"تلاوة {label}", 607, font_meta, GOLD_SOFT)
     img.save(out_path)
 
 turn = 0
