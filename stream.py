@@ -7,7 +7,7 @@ import time
 import urllib.request
 import arabic_reshaper
 from bidi.algorithm import get_display
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, features
 
 STREAM_KEY = os.environ["YOUTUBE_STREAM_KEY"].strip()
 if not STREAM_KEY:
@@ -17,37 +17,64 @@ API_HOST = "api.alquran.cloud"
 API_BASE = f"https://{API_HOST}/v1/surah"
 FONT_PATH = "/usr/share/fonts/truetype/amiri/Amiri-Regular.ttf"
 
+HAS_RAQM = features.check("raqm")
+print(f"RAQM enabled: {HAS_RAQM}", flush=True)
+
 GOLD_TEXT = (241, 205, 129)
 GOLD_SOFT = (205, 169, 96)
 GOLD_BRIGHT = (238, 198, 104)
 SHADOW_COLOR = (2, 8, 7)
 BG_COLOR = (7, 20, 17)
 
-ROTATION = [
+FALLBACK_ROTATION = [
     {"audio_edition": "ar.alafasy", "text_edition": "quran-uthmani", "label": "مشاري العفاسي - حفص عن عاصم"},
     {"audio_edition": "ar.husary", "text_edition": "quran-uthmani", "label": "محمود خليل الحصري - حفص عن عاصم"},
     {"audio_edition": "ar.minshawi", "text_edition": "quran-uthmani", "label": "محمد صديق المنشاوي - حفص عن عاصم"},
     {"audio_edition": "ar.abdulbasitmurattal", "text_edition": "quran-uthmani", "label": "عبد الباسط عبد الصمد - حفص عن عاصم"},
 ]
 
+def load_rotations():
+    try:
+        req = urllib.request.Request("https://api.alquran.cloud/v1/edition/format/audio", headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            res = json.loads(resp.read().decode("utf-8"))
+            editions = res.get("data", [])
+            rot = []
+            for ed in editions:
+                if ed.get("language") == "ar" and ed.get("format") == "audio":
+                    identifier = ed.get("identifier")
+                    name = ed.get("name") or ed.get("englishName") or identifier
+                    rot.append({
+                        "audio_edition": identifier,
+                        "text_edition": "quran-uthmani",
+                        "label": f"{name} - حفص عن عاصم"
+                    })
+            if rot:
+                return rot
+    except Exception as e:
+        print(f"Failed to load dynamic rotations: {e}, using fallback.", flush=True)
+    return FALLBACK_ROTATION
+
+ROTATION = load_rotations()
+
 def shape(txt):
     return get_display(arabic_reshaper.reshape(txt), base_dir="R")
 
 def draw_rtl(draw, text, y, font, fill, shadow=False):
     if shadow:
-        try:
+        if HAS_RAQM:
             draw.text((1180, y + 2), text, font=font, fill=SHADOW_COLOR,
                       anchor="rt", direction="rtl", language="ar")
-        except (TypeError, AttributeError):
+        else:
             visual = shape(text)
             bbox = draw.textbbox((0, 0), visual, font=font)
             draw.text((1180 - (bbox[2] - bbox[0]), y + 2), visual,
                       font=font, fill=SHADOW_COLOR)
 
-    try:
+    if HAS_RAQM:
         draw.text((1180, y), text, font=font, fill=fill,
                   anchor="rt", direction="rtl", language="ar")
-    except (TypeError, AttributeError):
+    else:
         visual = shape(text)
         bbox = draw.textbbox((0, 0), visual, font=font)
         draw.text((1180 - (bbox[2] - bbox[0]), y), visual,
@@ -102,6 +129,10 @@ def draw_background(draw):
 
     draw_gold_frame(draw)
 
+BASE_BG = Image.new("RGB", (1280, 720), color=BG_COLOR)
+_base_draw = ImageDraw.Draw(BASE_BG)
+draw_background(_base_draw)
+
 def fetch_json(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=25) as resp:
@@ -113,9 +144,8 @@ def download_file(url, dest):
         f.write(resp.read())
 
 def render_ayah(text, surah_name, ayah_num, label, out_path):
-    img = Image.new("RGB", (1280, 720), color=BG_COLOR)
+    img = BASE_BG.copy()
     draw = ImageDraw.Draw(img)
-    draw_background(draw)
 
     font_main = ImageFont.truetype(FONT_PATH, 58)
     font_meta = ImageFont.truetype(FONT_PATH, 34)
@@ -131,7 +161,7 @@ def render_ayah(text, surah_name, ayah_num, label, out_path):
         y += 82
 
     arabic_number = str(ayah_num).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
-    draw_rtl(draw, f"سورة {surah_name}  |  الآية {arabic_number}", 565,
+    draw_rtl(draw, f"{surah_name}  |  الآية {arabic_number}", 565,
              font_meta, GOLD_TEXT)
     draw_rtl(draw, f"تلاوة {label}", 607, font_meta, GOLD_SOFT)
     img.save(out_path)
