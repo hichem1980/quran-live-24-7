@@ -10,8 +10,9 @@ from bidi.algorithm import get_display
 from PIL import Image, ImageDraw, ImageFont
 
 STREAM_KEY = os.environ["YOUTUBE_STREAM_KEY"].strip()
-RTMP_HOST = "https://youtube.com"
-RTMP_URL = f"rtmp://{RTMP_HOST}/live2/{STREAM_KEY}"
+if not STREAM_KEY:
+    raise RuntimeError("YOUTUBE_STREAM_KEY is missing or empty")
+RTMP_URL = f"rtmp://a.rtmp.youtube.com/live2/{STREAM_KEY}"
 API_HOST = "api.alquran.cloud"
 API_BASE = f"https://{API_HOST}/v1/surah"
 FONT_PATH = "/usr/share/fonts/truetype/amiri/Amiri-Regular.ttf"
