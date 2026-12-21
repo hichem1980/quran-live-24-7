@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import subprocess
@@ -129,9 +130,25 @@ def draw_background(draw):
 
     draw_gold_frame(draw)
 
-BASE_BG = Image.new("RGB", (1280, 720), color=BG_COLOR)
-_base_draw = ImageDraw.Draw(BASE_BG)
-draw_background(_base_draw)
+FRAME_URL = "https://d26e3f10zvrezp.cloudfront.net/Gallery/5c0545b8-e510-4788-84c1-61ec7d430743-576x1024.webp"
+
+try:
+    req = urllib.request.Request(FRAME_URL, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        img_data = resp.read()
+    frame_img = Image.open(io.BytesIO(img_data)).convert("RGB").resize((1280, 720))
+    pixels = frame_img.load()
+    for x in range(frame_img.width):
+        for y in range(frame_img.height):
+            r, g, b = pixels[x, y]
+            if r > 225 and g > 225 and b > 225:
+                pixels[x, y] = BG_COLOR
+    BASE_BG = frame_img
+except Exception as e:
+    print(f"Failed to load frame: {e}, falling back to draw_background.", flush=True)
+    BASE_BG = Image.new("RGB", (1280, 720), color=BG_COLOR)
+    _base_draw = ImageDraw.Draw(BASE_BG)
+    draw_background(_base_draw)
 
 def fetch_json(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
