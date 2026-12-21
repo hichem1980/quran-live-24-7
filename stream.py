@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import subprocess
 import tempfile
@@ -17,10 +18,10 @@ API_HOST = "api.alquran.cloud"
 API_BASE = f"https://{API_HOST}/v1/surah"
 FONT_PATH = "/usr/share/fonts/truetype/amiri/Amiri-Regular.ttf"
 
-GOLD_TEXT = (218, 178, 86)
-GOLD_SOFT = (182, 148, 78)
+GOLD_TEXT = (228, 198, 126)
+GOLD_SOFT = (180, 151, 91)
 SHADOW_COLOR = (4, 8, 7)
-BG_COLOR = (10, 18, 16)
+BG_COLOR = (7, 20, 17)
 
 ROTATION = [
     {"audio_edition": "ar.alafasy", "text_edition": "quran-uthmani", "label": "مشاري العفاسي - حفص عن عاصم"},
@@ -30,7 +31,56 @@ ROTATION = [
 ]
 
 def shape(txt):
-    return get_display(arabic_reshaper.reshape(txt))
+    return get_display(arabic_reshaper.reshape(txt), base_dir="R")
+
+def draw_star(draw, cx, cy, outer_radius, inner_radius, color):
+    points = []
+    for i in range(16):
+        angle = -math.pi / 2 + i * math.pi / 8
+        radius = outer_radius if i % 2 == 0 else inner_radius
+        points.append((cx + math.cos(angle) * radius, cy + math.sin(angle) * radius))
+    draw.polygon(points, outline=color)
+    draw.ellipse((cx - 2, cy - 2, cx + 2, cy + 2), fill=color)
+
+def draw_centered(draw, text, y, font, fill, shadow=False):
+    visual_text = shape(text)
+    bbox = draw.textbbox((0, 0), visual_text, font=font)
+    x = (1280 - (bbox[2] - bbox[0])) // 2 - bbox[0]
+    if shadow:
+        draw.text((x + 2, y + 2), visual_text, font=font, fill=SHADOW_COLOR)
+    draw.text((x, y), visual_text, font=font, fill=fill)
+
+def draw_background(img, draw):
+    for y in range(720):
+        shade = y / 719
+        color = (7 + int(3 * shade), 20 + int(8 * shade), 17 + int(5 * shade))
+        draw.line((0, y, 1279, y), fill=color)
+
+    pattern_color = (25, 45, 37)
+    for cx in range(24, 1280, 128):
+        for cy in range(24, 720, 128):
+            draw_star(draw, cx, cy, 18, 8, pattern_color)
+            draw.polygon(
+                [(cx, cy - 35), (cx + 35, cy), (cx, cy + 35), (cx - 35, cy)],
+                outline=(19, 37, 31),
+            )
+
+    outer_arch = [
+        (96, 650), (96, 335), (145, 260), (270, 183), (425, 123),
+        (640, 72), (855, 123), (1010, 183), (1135, 260), (1184, 335), (1184, 650),
+    ]
+    inner_arch = [
+        (125, 622), (125, 342), (170, 278), (288, 208), (438, 151),
+        (640, 106), (842, 151), (992, 208), (1110, 278), (1155, 342), (1155, 622),
+    ]
+    draw.polygon(outer_arch, fill=(11, 31, 25), outline=(119, 96, 55), width=3)
+    draw.polygon(inner_arch, fill=(12, 34, 27), outline=(67, 83, 58), width=2)
+    draw.line((155, 594, 155, 350), fill=(53, 70, 50), width=2)
+    draw.line((1125, 594, 1125, 350), fill=(53, 70, 50), width=2)
+    draw_star(draw, 168, 460, 16, 7, (117, 96, 58))
+    draw_star(draw, 1112, 460, 16, 7, (117, 96, 58))
+    draw.line((440, 184, 840, 184), fill=(83, 76, 48), width=2)
+    draw_star(draw, 640, 184, 10, 4, (160, 130, 76))
 
 def fetch_json(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -45,22 +95,21 @@ def download_file(url, dest):
 def render_ayah(text, surah_name, ayah_num, label, out_path):
     img = Image.new("RGB", (1280, 720), color=BG_COLOR)
     draw = ImageDraw.Draw(img)
+    draw_background(img, draw)
     font_main = ImageFont.truetype(FONT_PATH, 46)
     font_meta = ImageFont.truetype(FONT_PATH, 26)
+    font_title = ImageFont.truetype(FONT_PATH, 30)
 
-    lines = textwrap.wrap(text, width=40)
-    y = 335 - (len(lines) * 34)
+    draw_centered(draw, "القرآن الكريم", 126, font_title, GOLD_SOFT)
+    lines = textwrap.wrap(text, width=42)
+    y = 348 - (len(lines) * 35)
     for line in lines:
-        shaped = shape(line)
-        bbox = draw.textbbox((0, 0), shaped, font=font_main)
-        x = (1280 - (bbox[2] - bbox[0])) // 2
-        draw.text((x + 2, y + 2), shaped, font=font_main, fill=SHADOW_COLOR)
-        draw.text((x, y), shaped, font=font_main, fill=GOLD_TEXT)
+        draw_centered(draw, line, y, font_main, GOLD_TEXT, shadow=True)
         y += 70
 
-    footer = shape(f"{surah_name} - آية {ayah_num} | {label}")
-    fb = draw.textbbox((0, 0), footer, font=font_meta)
-    draw.text(((1280 - (fb[2] - fb[0])) // 2, 625), footer, font=font_meta, fill=GOLD_SOFT)
+    arabic_number = str(ayah_num).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+    draw_centered(draw, f"سورة {surah_name}  |  الآية {arabic_number}", 548, font_meta, GOLD_TEXT)
+    draw_centered(draw, f"تلاوة {label}", 587, font_meta, GOLD_SOFT)
     img.save(out_path)
 
 turn = 0
