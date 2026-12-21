@@ -1,5 +1,4 @@
 import json
-import math
 import os
 import subprocess
 import tempfile
@@ -54,15 +53,9 @@ def draw_rtl(draw, text, y, font, fill, shadow=False):
         draw.text((1180 - (bbox[2] - bbox[0]), y), visual,
                   font=font, fill=fill)
 
-def draw_centered(draw, text, y, font, fill):
-    visual = shape(text)
-    bbox = draw.textbbox((0, 0), visual, font=font)
-    x = (1280 - (bbox[2] - bbox[0])) // 2 - bbox[0]
-    draw.text((x, y), visual, font=font, fill=fill)
-
-def draw_diamond(draw, cx, cy, size, color, width=2, filled=False):
+def draw_diamond(draw, cx, cy, size, color, width=2):
     points = [(cx, cy - size), (cx + size, cy), (cx, cy + size), (cx - size, cy)]
-    draw.polygon(points, outline=color, fill=color if filled else None)
+    draw.polygon(points, outline=color)
     inner = size // 2
     draw.polygon([(cx, cy - inner), (cx + inner, cy), (cx, cy + inner), (cx - inner, cy)],
                  outline=color)
@@ -80,11 +73,9 @@ def draw_gold_frame(draw):
     draw.line((720, 692, 1208, 692), fill=GOLD_BRIGHT, width=3)
 
     for cx, cy in [(28, 28), (1252, 28), (28, 692), (1252, 692)]:
-        sx = 1 if cx < 640 else -1
-        sy = 1 if cy < 360 else -1
-        draw.arc((cx - 14 * sx, cy - 14 * sy, cx + 14 * sx, cy + 14 * sy),
-                 start=0, end=360, fill=GOLD_BRIGHT, width=3)
         draw_diamond(draw, cx, cy, 15, GOLD_BRIGHT, width=2)
+        draw.line((cx - 14, cy, cx + 14, cy), fill=GOLD_SOFT, width=2)
+        draw.line((cx, cy - 14, cx, cy + 14), fill=GOLD_SOFT, width=2)
 
     for cx in range(95, 1185, 90):
         draw_diamond(draw, cx, 28, 7, GOLD_SOFT, width=1)
