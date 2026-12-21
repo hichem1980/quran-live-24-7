@@ -1,21 +1,15 @@
 name: Gemini CLI Assistant
 
 on:
-  issue_comment:
-    types: [created]
+  workflow_dispatch:
 
 permissions:
   contents: write
-  issues: write
-  pull-requests: write
 
 jobs:
   gemini:
-    if: >-
-      contains(github.event.comment.body, '@gemini-cli') &&
-      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -26,3 +20,28 @@ jobs:
         run: |
           git config user.name "gemini-cli[bot]"
           git config user.email "gemini-cli-bot@https://github.com"
+
+      - name: Run Gemini CLI
+        uses: google-github-actions/run-gemini-cli@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_CLI_TRUST_WORKSPACE: "true"
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          gemini_debug: true
+          settings: |
+            {
+              "model": {
+                "name": "gemini-3.5-flash-lite"
+              }
+            }
+          prompt: |
+            نفّذ التعديلات التالية مباشرة ثم احفظها وادفعها (git commit && git push):
+            1. في stream.py استورد features من PIL، واضبط HAS_RAQM = features.check("raqm") واطبع print(f"RAQM enabled: {HAS_RAQM}", flush=True).
+            2. في draw_rtl استخدم direction="rtl" وlanguage="ar" وanchor="rt" فقط عندما يكون HAS_RAQM صحيحاً، وفي else استخدم shape(text) مع x = 1180 - (bbox[2] - bbox[0]) دون direction="rtl".
+            3. في render_ayah استبدل f"سورة {surah_name}  |  الآية {arabic_number}" بـ f"{surah_name}  |  الآية {arabic_number}".
+            4. أنشئ الخلفية والإطار الذهبي مرة واحدة في BASE_BG (1280x720) واستخدم img = BASE_BG.copy() داخل render_ayah.
+            5. أضف دالة load_rotations() لجلب أكبر عدد من القراء العرب من https://alquran.cloud (language == "ar" وformat == "audio" مع text_edition="quran-uthmani") وأبقِ ROTATION الحالية كاحتياطي.
+            6. أضف libfribidi0 libharfbuzz0b libraqm0 إلى أمر sudo apt-get install -y في ملف workflow البث فقط.
+            7. لا تلمس أي Secrets، تحقّق من python -m py_compile stream.py ثم نفّذ git add -A && git commit -m "Apply RTL, cache, reciters, and Arabic libs" && git push.
