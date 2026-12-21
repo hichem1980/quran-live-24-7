@@ -61,24 +61,24 @@ ROTATION = load_rotations()
 def shape(txt):
     return get_display(arabic_reshaper.reshape(txt), base_dir="R")
 
-def draw_rtl(draw, text, y, font, fill, shadow=False):
+def draw_rtl_at(draw, text, x_right, y, font, fill, shadow=False):
     if shadow:
         if HAS_RAQM:
-            draw.text((1180, y + 2), text, font=font, fill=SHADOW_COLOR,
+            draw.text((x_right, y + 2), text, font=font, fill=SHADOW_COLOR,
                       anchor="rt", direction="rtl", language="ar")
         else:
             visual = shape(text)
             bbox = draw.textbbox((0, 0), visual, font=font)
-            draw.text((1180 - (bbox[2] - bbox[0]), y + 2), visual,
+            draw.text((x_right - (bbox[2] - bbox[0]), y + 2), visual,
                       font=font, fill=SHADOW_COLOR)
 
     if HAS_RAQM:
-        draw.text((1180, y), text, font=font, fill=fill,
+        draw.text((x_right, y), text, font=font, fill=fill,
                   anchor="rt", direction="rtl", language="ar")
     else:
         visual = shape(text)
         bbox = draw.textbbox((0, 0), visual, font=font)
-        draw.text((1180 - (bbox[2] - bbox[0]), y), visual,
+        draw.text((x_right - (bbox[2] - bbox[0]), y), visual,
                   font=font, fill=fill)
 
 def draw_diamond(draw, cx, cy, size, color, width=2):
@@ -160,27 +160,52 @@ def download_file(url, dest):
     with urllib.request.urlopen(req, timeout=30) as resp, open(dest, "wb") as f:
         f.write(resp.read())
 
-def render_ayah(text, surah_name, ayah_num, label, out_path):
+def render_ayah(text, surah_name, ayah_num, label, tafsir_text, out_path):
     img = BASE_BG.copy()
     draw = ImageDraw.Draw(img)
 
-    font_main = ImageFont.truetype(FONT_PATH, 58)
-    font_meta = ImageFont.truetype(FONT_PATH, 34)
-    font_title = ImageFont.truetype(FONT_PATH, 38)
+    font_ayah = ImageFont.truetype(FONT_PATH, 40)
+    font_left = ImageFont.truetype(FONT_PATH, 20)
+    font_right = ImageFont.truetype(FONT_PATH, 21)
 
-    draw_rtl(draw, "القرآن الكريم", 96, font_title, GOLD_SOFT)
-
-    lines = textwrap.wrap(text, width=34, break_long_words=False,
-                          break_on_hyphens=False)
-    y = 315 - (len(lines) * 41)
-    for line in lines:
-        draw_rtl(draw, line, y, font_main, GOLD_TEXT, shadow=True)
-        y += 82
-
+    # Right panel: x from 980 to 1165 (right edge = 1165), font 21px
+    right_x = 1165
+    draw_rtl_at(draw, "القرآن الكريم", right_x, 150, font_right, GOLD_SOFT, shadow=True)
+    draw_rtl_at(draw, surah_name, right_x, 220, font_right, GOLD_BRIGHT, shadow=True)
     arabic_number = str(ayah_num).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
-    draw_rtl(draw, f"{surah_name}  |  الآية {arabic_number}", 565,
-             font_meta, GOLD_TEXT)
-    draw_rtl(draw, f"تلاوة {label}", 607, font_meta, GOLD_SOFT)
+    draw_rtl_at(draw, f"الآية {arabic_number}", right_x, 260, font_right, GOLD_TEXT, shadow=True)
+
+    reciter_lines = textwrap.wrap(f"تلاوة {label}", width=16, break_long_words=False, break_on_hyphens=False)
+    ry = 340
+    for rline in reciter_lines[:5]:
+        draw_rtl_at(draw, rline, right_x, ry, font_right, GOLD_SOFT, shadow=True)
+        ry += 30
+
+    # Middle panel: x from 330 to 950, font 40px
+    mid_x = 940
+    ayah_lines = textwrap.wrap(text, width=28, break_long_words=False, break_on_hyphens=False)
+    my = 360 - (len(ayah_lines) * 32)
+    for line in ayah_lines:
+        draw_rtl_at(draw, line, mid_x, my, font_ayah, GOLD_TEXT, shadow=True)
+        my += 64
+
+    # Left panel: x from 115 to 300, font 20px, max 8 lines with "..."
+    left_x = 300
+    tafsir_lines = ["التفسير الميسّر"]
+    if tafsir_text:
+        wrapped_tafsir = textwrap.wrap(tafsir_text, width=16, break_long_words=False, break_on_hyphens=False)
+        tafsir_lines.extend(wrapped_tafsir)
+
+    if len(tafsir_lines) > 8:
+        tafsir_lines = tafsir_lines[:8]
+        if not tafsir_lines[-1].endswith("..."):
+            tafsir_lines[-1] = tafsir_lines[-1] + "..."
+
+    ly = 150
+    for tline in tafsir_lines:
+        draw_rtl_at(draw, tline, left_x, ly, font_left, GOLD_SOFT, shadow=False)
+        ly += 26
+
     img.save(out_path)
 
 turn = 0
@@ -191,6 +216,11 @@ while True:
         try:
             audio_data = fetch_json(f"{API_BASE}/{surah}/{item['audio_edition']}")
             text_data = fetch_json(f"{API_BASE}/{surah}/{item['text_edition']}")
+            try:
+                tafsir_data = fetch_json(f"{API_BASE}/{surah}/ar.muyassar")
+                tafsir_ayahs = tafsir_data.get("ayahs", [])
+            except Exception:
+                tafsir_ayahs = []
         except Exception as e:
             print(f"API error on surah {surah}: {e}", flush=True)
             time.sleep(5)
@@ -199,11 +229,15 @@ while True:
         surah_name = text_data["name"]
         print(f"Streaming surah {surah} ({item['audio_edition']})", flush=True)
 
-        for a_ayah, t_ayah in zip(audio_data["ayahs"], text_data["ayahs"]):
+        for idx, (a_ayah, t_ayah) in enumerate(zip(audio_data["ayahs"], text_data["ayahs"])):
+            tafsir_text = ""
+            if idx < len(tafsir_ayahs):
+                tafsir_text = tafsir_ayahs[idx].get("text", "")
+
             with tempfile.TemporaryDirectory() as tmp:
                 img_file = os.path.join(tmp, "frame.png")
                 audio_file = os.path.join(tmp, "ayah.mp3")
-                render_ayah(t_ayah["text"], surah_name, t_ayah["numberInSurah"], item["label"], img_file)
+                render_ayah(t_ayah["text"], surah_name, t_ayah["numberInSurah"], item["label"], tafsir_text, img_file)
                 try:
                     download_file(a_ayah["audio"], audio_file)
                 except Exception as e:
