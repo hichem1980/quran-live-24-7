@@ -25,13 +25,14 @@ jobs:
       - name: Configure git user
         run: |
           git config user.name "gemini-cli[bot]"
-          git config user.email "gemini-cli[bot]@users.noreply.github.com"
+          git config user.email "gemini-cli[bot]@https://github.com"
 
       - name: Run Gemini CLI
         uses: google-github-actions/run-gemini-cli@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_CLI_TRUST_WORKSPACE: "true"
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           prompt: |
