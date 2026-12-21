@@ -37,12 +37,10 @@ jobs:
               }
             }
           prompt: |
-             عدّل بناء BASE_BG في stream.py فقط:
-             1. عرّف FRAME_URL بالقيمة الموجودة في السطر التالي كما هي حرفياً:
-                https://d26e3f10zvrezp.cloudfront.net/Gallery/5c0545b8-e510-4788-84c1-61ec7d430743-576x1024.webp
-             2. حمّل صورة الإطار من FRAME_URL بقياس (1280, 720) بصيغة RGB (مع الرجوع إلى draw_background إذا فشل التحميل).
-             3. حوّل البكسلات الفاتحة (r > 225 وg > 225 وb > 225) إلى BG_COLOR = (7, 20, 17).
-             4. لا تعدّل render_ayah أو حلقة السور الآن. شغّل python -m py_compile stream.py ثم git add stream.py && git commit -m "Load ornate frame into BASE_BG" && git push.
+            عدّل حلقة السور وrender_ayah في stream.py فقط:
+            1. اجلب التفسير الميسّر للسورة من نفس API_BASE عبر الإصدار ar.muyassar (مع قائمة فارغة احتياطية عند الخطأ).
+            2. وزّع النص باتجاه RTL داخل النوافذ الثلاث: الوسطى للآية (x من 330 إلى 950، حجم 40px)، اليسرى لعنوان التفسير الميسّر ونصه (x من 115 إلى 300، حجم 20px، حد أقصى 8 أسطر مع قصّ الزائد بـ "...")، واليمنى لعنوان القرآن الكريم واسم السورة ورقم الآية واسم القارئ (x من 980 إلى 1165، حجم 21px).
+            3. تأكّد أن قيمة FRAME_URL في stream.py هي الرابط الكامل للصورة (وليس اسم النطاق المختصر فقط).
+            4. لا تلمس Secrets، شغّل python -m py_compile stream.py ثم git add stream.py && git commit -m "Add tafsir and 3-panel layout" && git push.
 
-            
-            
+      
