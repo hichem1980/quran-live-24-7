@@ -9,7 +9,7 @@ from bidi.algorithm import get_display
 from PIL import Image, ImageDraw, ImageFont
 
 STREAM_KEY = os.environ["YOUTUBE_STREAM_KEY"].strip()
-RTMP_URL = f"rtmp://https://youtube.com{STREAM_KEY}"
+RTMP_URL = "rtmp://" + "https://youtube.com" + STREAM_KEY
 FONT_PATH = "/usr/share/fonts/truetype/amiri/Amiri-Regular.ttf"
 
 GOLD_TEXT = (218, 178, 86)
