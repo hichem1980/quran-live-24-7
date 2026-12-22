@@ -37,4 +37,6 @@ jobs:
               }
             }
           prompt: |
+            عدّل stream.py ليقتصر ROTATION على: ar.husary, ar.minshawi, ar.abdulbasitmurattal, ar.hudhaify, ar.saoodshuraym, ar.muhammadayyoub, ar.shaatree، وأضف فلتر zoompan بطيء وشريط تقدم ذهبي في ffmpeg، ثم اختبره عبر python3 -m py_compile stream.py وادفعه للمستودع.
+
             
