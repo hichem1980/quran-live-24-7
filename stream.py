@@ -198,9 +198,16 @@ def render_ayah(text, surah_name, ayah_num, label, tafsir_text, out_path):
 
     img.save(out_path)
 
-turn = 0
+# تحديد سورة البداية والقارئ بناءً على رقم التشغيل التلقائي ليمر البث على كامل المصحف
+run_num = int(os.environ.get("GITHUB_RUN_NUMBER", "1"))
+start_offset = ((run_num - 1) * 7) % 114
+surah_order = [((start_offset + i) % 114) + 1 for i in range(114)]
+turn = run_num - 1
+
+print(f"Run #{run_num}: Starting from Surah #{surah_order[0]}", flush=True)
+
 while True:
-    for surah in range(1, 115):
+    for surah in surah_order:
         item = ROTATION[turn % len(ROTATION)]
         turn += 1
         try:
@@ -228,13 +235,5 @@ while True:
                 img_file = os.path.join(tmp, "frame.png")
                 audio_file = os.path.join(tmp, "ayah.mp3")
                 render_ayah(t_ayah["text"], surah_name, t_ayah["numberInSurah"], item["label"], tafsir_text, img_file)
-                
-                # تحميل الصوت مع خيار احتياطي إذا فشل الرابط الأساسي
-                audio_urls = []
-                if a_ayah.get("audio"):
-                    audio_urls.append(a_ayah["audio"])
-                audio_urls.extend(a_ayah.get("audioSecondary") or [])
 
-                downloaded = False
-                for url in audio_urls:
-                    try:
+                audio_urls = []
