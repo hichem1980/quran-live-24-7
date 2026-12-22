@@ -34,6 +34,7 @@ jobs:
           p = Path("stream.py")
           code = p.read_text(encoding="utf-8")
 
+          # 1. استبدال قائمة القراء بالقائمة الآمنة فقط وحذف load_rotations
           safe_block = '''ROTATION = [
               {"audio_edition": "ar.husary", "text_edition": "quran-uthmani", "label": "محمود خليل الحصري - حفص عن عاصم"},
               {"audio_edition": "ar.minshawi", "text_edition": "quran-uthmani", "label": "محمد صديق المنشاوي - حفص عن عاصم"},
@@ -42,7 +43,8 @@ jobs:
               {"audio_edition": "ar.saoodshuraym", "text_edition": "quran-uthmani", "label": "سعود الشريم - حفص عن عاصم"},
               {"audio_edition": "ar.muhammadayyoub", "text_edition": "quran-uthmani", "label": "محمد أيوب - حفص عن عاصم"},
               {"audio_edition": "ar.shaatree", "text_edition": "quran-uthmani", "label": "أبو بكر الشاطري - حفص عن عاصم"},
-          ]'''
+          ]
+          print("Loaded SAFE_ROTATION:", len(ROTATION), flush=True)'''
 
           code = re.sub(
               r"FALLBACK_ROTATION\s*=\s*\[.*?ROTATION\s*=\s*load_rotations\(\)",
@@ -51,6 +53,20 @@ jobs:
               flags=re.S,
           )
 
+          # 2. تسريع تجهيز الخلفية الذهبية محلياً وتجاوز بطء تحميل FRAME_URL
+          fast_bg = '''BASE_BG = Image.new("RGB", (1280, 720), color=BG_COLOR)
+          _base_draw = ImageDraw.Draw(BASE_BG)
+          draw_background(_base_draw)
+          print("Background ready!", flush=True)'''
+
+          code = re.sub(
+              r"FRAME_URL\s*=.*?draw_background\(_base_draw\)",
+              fast_bg,
+              code,
+              flags=re.S,
+          )
+
+          # 3. إضافة حركة بصرية ناعمة لتطبيق سياسة يوتيوب للمحتوى المرئي
           code = code.replace(
               '"-re", "-loop", "1", "-framerate", "2", "-i", img_file,',
               '"-re", "-loop", "1", "-framerate", "30", "-i", img_file,',
@@ -61,13 +77,14 @@ jobs:
               '"-vf", "zoompan=z=\'min(zoom+0.0003,1.025)\':x=\'iw/2-(iw/zoom/2)\':y=\'ih/2-(ih/zoom/2)\':d=1:s=1280x720:fps=30", "-c:v", "libx264",',
           )
 
+          # 4. تغيير سورة البداية حسب رقم التشغيل
           code = code.replace(
               "for surah in range(1, 115):",
               "for surah in [(( (int(os.environ.get('GITHUB_RUN_NUMBER', '1')) - 1) * 7 + i ) % 114) + 1 for i in range(114)]:",
           )
 
           p.write_text(code, encoding="utf-8")
-          print("Patched OK! Rotation count:", len(ROTATION) if "ROTATION" in locals() else "checked")
+          print("All patches applied successfully!")
           EOF
           python3 -m py_compile stream.py
 
