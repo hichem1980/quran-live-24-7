@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont, features
 STREAM_KEY = os.environ["YOUTUBE_STREAM_KEY"].strip()
 if not STREAM_KEY:
     raise RuntimeError("YOUTUBE_STREAM_KEY is missing or empty")
-RTMP_URL = f"rtmp://a.rtmp.youtube.com/live2/{STREAM_KEY}"
+RTMP_URL = f"rtmp://https://youtube.com{STREAM_KEY}"
 API_HOST = "api.alquran.cloud"
 API_BASE = f"https://{API_HOST}/v1/surah"
 FONT_PATH = "/usr/share/fonts/truetype/amiri/Amiri-Regular.ttf"
@@ -27,36 +27,16 @@ GOLD_BRIGHT = (238, 198, 104)
 SHADOW_COLOR = (2, 8, 7)
 BG_COLOR = (7, 20, 17)
 
-FALLBACK_ROTATION = [
-    {"audio_edition": "ar.alafasy", "text_edition": "quran-uthmani", "label": "مشاري العفاسي - حفص عن عاصم"},
+# قائمة القراء الآمنين والمستقرين لتجنب مطالبات حقوق النشر Content ID
+ROTATION = [
     {"audio_edition": "ar.husary", "text_edition": "quran-uthmani", "label": "محمود خليل الحصري - حفص عن عاصم"},
     {"audio_edition": "ar.minshawi", "text_edition": "quran-uthmani", "label": "محمد صديق المنشاوي - حفص عن عاصم"},
     {"audio_edition": "ar.abdulbasitmurattal", "text_edition": "quran-uthmani", "label": "عبد الباسط عبد الصمد - حفص عن عاصم"},
+    {"audio_edition": "ar.hudhaify", "text_edition": "quran-uthmani", "label": "علي الحذيفي - حفص عن عاصم"},
+    {"audio_edition": "ar.saoodshuraym", "text_edition": "quran-uthmani", "label": "سعود الشريم - حفص عن عاصم"},
+    {"audio_edition": "ar.muhammadayyoub", "text_edition": "quran-uthmani", "label": "محمد أيوب - حفص عن عاصم"},
+    {"audio_edition": "ar.shaatree", "text_edition": "quran-uthmani", "label": "أبو بكر الشاطري - حفص عن عاصم"},
 ]
-
-def load_rotations():
-    try:
-        req = urllib.request.Request("https://api.alquran.cloud/v1/edition/format/audio", headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            res = json.loads(resp.read().decode("utf-8"))
-            editions = res.get("data", [])
-            rot = []
-            for ed in editions:
-                if ed.get("language") == "ar" and ed.get("format") == "audio":
-                    identifier = ed.get("identifier")
-                    name = ed.get("name") or ed.get("englishName") or identifier
-                    rot.append({
-                        "audio_edition": identifier,
-                        "text_edition": "quran-uthmani",
-                        "label": f"{name} - حفص عن عاصم"
-                    })
-            if rot:
-                return rot
-    except Exception as e:
-        print(f"Failed to load dynamic rotations: {e}, using fallback.", flush=True)
-    return FALLBACK_ROTATION
-
-ROTATION = load_rotations()
 
 def shape(txt):
     return get_display(arabic_reshaper.reshape(txt), base_dir="R")
@@ -130,7 +110,7 @@ def draw_background(draw):
 
     draw_gold_frame(draw)
 
-FRAME_URL = "https://d26e3f10zvrezp.cloudfront.net/Gallery/5c0545b8-e510-4788-84c1-61ec7d430743-576x1024.webp"
+FRAME_URL = "https://cloudfront.net"
 
 try:
     req = urllib.request.Request(FRAME_URL, headers={"User-Agent": "Mozilla/5.0"})
@@ -160,6 +140,16 @@ def download_file(url, dest):
     with urllib.request.urlopen(req, timeout=30) as resp, open(dest, "wb") as f:
         f.write(resp.read())
 
+def get_audio_duration(audio_path):
+    try:
+        out = subprocess.check_output([
+            "ffprobe", "-v", "error", "-show_entries", "format=duration",
+            "-of", "default=nw=1:nk=1", audio_path
+        ], timeout=10).decode().strip()
+        return max(1.0, float(out))
+    except Exception:
+        return 5.0
+
 def render_ayah(text, surah_name, ayah_num, label, tafsir_text, out_path):
     img = BASE_BG.copy()
     draw = ImageDraw.Draw(img)
@@ -168,7 +158,7 @@ def render_ayah(text, surah_name, ayah_num, label, tafsir_text, out_path):
     font_left = ImageFont.truetype(FONT_PATH, 20)
     font_right = ImageFont.truetype(FONT_PATH, 21)
 
-    # Right panel: x from 980 to 1165 (right edge = 1165), font 21px
+    # Right panel: x from 980 to 1165
     right_x = 1165
     draw_rtl_at(draw, "القرآن الكريم", right_x, 150, font_right, GOLD_SOFT, shadow=True)
     draw_rtl_at(draw, surah_name, right_x, 220, font_right, GOLD_BRIGHT, shadow=True)
@@ -181,7 +171,7 @@ def render_ayah(text, surah_name, ayah_num, label, tafsir_text, out_path):
         draw_rtl_at(draw, rline, right_x, ry, font_right, GOLD_SOFT, shadow=True)
         ry += 30
 
-    # Middle panel: x from 330 to 950, font 40px
+    # Middle panel: x from 330 to 950
     mid_x = 940
     ayah_lines = textwrap.wrap(text, width=28, break_long_words=False, break_on_hyphens=False)
     my = 360 - (len(ayah_lines) * 32)
@@ -189,7 +179,7 @@ def render_ayah(text, surah_name, ayah_num, label, tafsir_text, out_path):
         draw_rtl_at(draw, line, mid_x, my, font_ayah, GOLD_TEXT, shadow=True)
         my += 64
 
-    # Left panel: x from 115 to 300, font 20px, max 8 lines with "..."
+    # Left panel: x from 115 to 300
     left_x = 300
     tafsir_lines = ["التفسير الميسّر"]
     if tafsir_text:
@@ -227,7 +217,7 @@ while True:
             continue
 
         surah_name = text_data["name"]
-        print(f"Streaming surah {surah} ({item['audio_edition']})", flush=True)
+        print(f"Streaming surah {surah} ({item['audio_edition']}) | ayahs={len(audio_data.get('ayahs', []))}", flush=True)
 
         for idx, (a_ayah, t_ayah) in enumerate(zip(audio_data["ayahs"], text_data["ayahs"])):
             tafsir_text = ""
@@ -238,22 +228,13 @@ while True:
                 img_file = os.path.join(tmp, "frame.png")
                 audio_file = os.path.join(tmp, "ayah.mp3")
                 render_ayah(t_ayah["text"], surah_name, t_ayah["numberInSurah"], item["label"], tafsir_text, img_file)
-                try:
-                    download_file(a_ayah["audio"], audio_file)
-                except Exception as e:
-                    print(f"Audio download error: {e}", flush=True)
-                    continue
+                
+                # تحميل الصوت مع خيار احتياطي إذا فشل الرابط الأساسي
+                audio_urls = []
+                if a_ayah.get("audio"):
+                    audio_urls.append(a_ayah["audio"])
+                audio_urls.extend(a_ayah.get("audioSecondary") or [])
 
-                res = subprocess.run([
-                    "ffmpeg", "-loglevel", "error",
-                    "-re", "-loop", "1", "-framerate", "2", "-i", img_file,
-                    "-i", audio_file,
-                    "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-                    "-b:v", "1200k", "-maxrate", "1200k", "-bufsize", "2400k",
-                    "-r", "30", "-g", "60",
-                    "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
-                    "-shortest", "-f", "flv", RTMP_URL
-                ], check=False)
-                if res.returncode != 0:
-                    print(f"ffmpeg exited with code {res.returncode}", flush=True)
-                    time.sleep(3)
+                downloaded = False
+                for url in audio_urls:
+                    try:
