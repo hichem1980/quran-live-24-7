@@ -33,12 +33,35 @@ jobs:
           settings: |
             {
               "model": {
-                "name": "gemini-3.1-flash-lite"
+                "name":  "gemini-4-hydrogen"
               }
             }
           prompt: |
-            عدّل stream.py فقط لإصلاح تخطّي الآيات الصامت والبدء بالقراء المضمونين:
-            1. في load_rotations(): ضع عناصر FALLBACK_ROTATION أولاً في بداية القائمة (بدءاً بـ ar.alafasy)، ثم أضف بقية القراء العرب من API بعدها دون تكرار identifier.
-            2. داخل حلقة السور بعد print Streaming surah: اطبع print(f"Ayahs count: audio={len(audio_data.get('ayahs', []))}, text={len(text_data.get('ayahs', []))}, tafsir={len(tafsir_ayahs)}", flush=True).
-            3. في استدعاء ffmpeg: غيّر "-loglevel", "error" إلى "-loglevel", "warning"، وإذا لم يكن a_ayah.get("audio") موجوداً أو كان فارغاً فجرّب أول رابط في a_ayah.get("audioSecondary", []).
-            4. لا تلمس Secrets أو تصميم النوافذ الثلاث، شغّل python3 -m py_compile stream.py ثم git add stream.py && git commit -m "Prioritize reliable reciters and log ayah counts" && git push.
+            عدّل ملف stream.py فقط لتطبيق سياسات يوتيوب للبث المباشر وتفادي حقوق النشر وتقطّع الاتصال، مع الحفاظ التام على تصميم النوافذ الثلاث (اليمين: معلومات السورة والقارئ، الوسط: الآية، اليسار: التفسير الميسر) وعدم لمس Secrets:
+
+            1. قائمة القراء الآمنين فقط (تجنب Content ID):
+               - احذف دالة load_rotations() بالكامل، واستبدل ROTATION بقائمة SAFE_ROTATION حصراً:
+                 [
+                   {"audio_edition": "ar.husary", "text_edition": "quran-uthmani", "label": "محمود خليل الحصري - حفص عن عاصم"},
+                   {"audio_edition": "ar.minshawi", "text_edition": "quran-uthmani", "label": "محمد صديق المنشاوي - حفص عن عاصم"},
+                   {"audio_edition": "ar.abdulbasitmurattal", "text_edition": "quran-uthmani", "label": "عبد الباسط عبد الصمد - حفص عن عاصم"},
+                   {"audio_edition": "ar.hudhaify", "text_edition": "quran-uthmani", "label": "علي الحذيفي - حفص عن عاصم"},
+                   {"audio_edition": "ar.saoodshuraym", "text_edition": "quran-uthmani", "label": "سعود الشريم - حفص عن عاصم"},
+                   {"audio_edition": "ar.muhammadayyoub", "text_edition": "quran-uthmani", "label": "محمد أيوب - حفص عن عاصم"},
+                   {"audio_edition": "ar.shaatree", "text_edition": "quran-uthmani", "label": "أبو بكر الشاطري - حفص عن عاصم"}
+                 ]
+
+            2. الامتثال لسياسات يوتيوب للمحتوى المرئي (منع رفض البث بسبب الشاشة الثابتة):
+               - لا تترك الشاشة ثابتة أبداً أثناء قراءة الآية؛ أضف حركة بصرية ناعمة ومستمرة عبر فلتر FFmpeg:
+                 * تموّج لوني/ضوئي هادئ جداً (hue/eq) أو حركة تكبير وتصغير بطيئة جداً (zoompan طفيف بحدود 1.00 إلى 1.03) مع شريط تقدم سفلي رفيع ذهبي (drawbox) يتحرك من اليمين لليسار بحسب مدة الآية الصوتية، ليثبت لخوارزميات يوتيوب أن البث حي ومتفاعل بصرياً دون تشتيت القارئ.
+               - أضف في أعلى المنتصف أو أسفل الإطار التوقيت العالمي/الحالي أو عدّاد متغير بسيط لضمان عدم تطابق الإطارات المتتالية.
+
+            3. استقرار البث ومنع تقطّع الاتصال (FFmpeg Stream Stability):
+               - بدلاً من إغلاق وفتح اتصال RTMP مع كل آية، افتح عملية FFmpeg رئيسية واحدة مستمرة طوال الجلسة (عبر أنبوب pipe للصور والصوت الخام PCM/WAV أو دمجهما في مجرى مستمر) حتى لا ينقطع البث على يوتيوب بين الآيات.
+               - إذا فشل رابط الصوت الأساسي a_ayah.get("audio") أو كان فارغاً، استخدم تلقائياً أول رابط متاح في a_ayah.get("audioSecondary", []).
+               - أضف مهلة زمنية (timeout) ومعالجة أخطاء لكل طلب HTTP حتى لا يتجمد البث إذا تأخر خادم API.
+
+            4. التحقق والحفظ:
+               - اختبر سلامة الكود عبر تشغيل: python3 -m py_compile stream.py
+               - احفظ التعديلات وارفعها للمستودع عبر:
+                 git add stream.py && git commit -m "Apply YouTube visual policy, safe reciters, and continuous stream" && git push
