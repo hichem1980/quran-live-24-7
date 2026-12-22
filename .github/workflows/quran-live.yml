@@ -63,15 +63,15 @@ jobs:
 
           code = code.replace(
               "for surah in range(1, 115):",
-              "run_num = int(os.environ.get('GITHUB_RUN_NUMBER', '1')); offset = ((run_num - 1) * 7) % 114\n    for surah in [((offset + i) % 114) + 1 for i in range(114)]:",
+              "for surah in [(( (int(os.environ.get('GITHUB_RUN_NUMBER', '1')) - 1) * 7 + i ) % 114) + 1 for i in range(114)]:",
           )
 
           p.write_text(code, encoding="utf-8")
-          print("stream.py patched successfully!")
+          print("Patched OK! Rotation count:", len(ROTATION) if "ROTATION" in locals() else "checked")
           EOF
           python3 -m py_compile stream.py
 
       - name: Start stream
         env:
           YOUTUBE_STREAM_KEY: ${{ secrets.YOUTUBE_STREAM_KEY }}
-        run: python stream.py
+        run: python -u stream.py
