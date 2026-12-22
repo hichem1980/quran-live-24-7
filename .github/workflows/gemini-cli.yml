@@ -37,6 +37,5 @@ jobs:
               }
             }
           prompt: |
-            عدّل stream.py ليقتصر ROTATION على: ar.husary, ar.minshawi, ar.abdulbasitmurattal, ar.hudhaify, ar.saoodshuraym, ar.muhammadayyoub, ar.shaatree، وأضف فلتر zoompan بطيء وشريط تقدم ذهبي في ffmpeg، ثم اختبره عبر python3 -m py_compile stream.py وادفعه للمستودع.
-
+            أصلح ملف stream.py و .github/workflows/quran-live.yml ليعمل البث المباشر على يوتيوب بالقرّاء الآمنين فقط (الحصري، المنشاوي، عبد الباسط، الحذيفي، الشريم، محمد أيوب، الشاطري) مع حركة zoompan ناعمة، ثم اختبره بـ py_compile وادفعه للمستودع.
             
