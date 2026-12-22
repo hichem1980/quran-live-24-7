@@ -18,22 +18,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
       - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-hosny-amiri
           pip install pillow arabic-reshaper python-bidi
-           - name: Patch stream.py safely
+
       - name: Patch stream.py safely
         run: |
-          python3 - <<'PY'
+          python3 - << 'EOF'
           from pathlib import Path
           import re
 
           p = Path("stream.py")
           code = p.read_text(encoding="utf-8")
 
-          # 1. استبدال قائمة القراء بالقائمة الآمنة فقط وحذف load_rotations
           safe_block = '''ROTATION = [
               {"audio_edition": "ar.husary", "text_edition": "quran-uthmani", "label": "محمود خليل الحصري - حفص عن عاصم"},
               {"audio_edition": "ar.minshawi", "text_edition": "quran-uthmani", "label": "محمد صديق المنشاوي - حفص عن عاصم"},
@@ -51,17 +51,16 @@ jobs:
               flags=re.S,
           )
 
-          # 2. إضافة حركة بصرية ناعمة لتطبيق سياسة يوتيوب للمحتوى المرئي
-          old_ffmpeg = '"-re", "-loop", "1", "-framerate", "2", "-i", img_file,'
-          new_ffmpeg = '"-re", "-loop", "1", "-framerate", "30", "-i", img_file,'
-          code = code.replace(old_ffmpeg, new_ffmpeg)
+          code = code.replace(
+              '"-re", "-loop", "1", "-framerate", "2", "-i", img_file,',
+              '"-re", "-loop", "1", "-framerate", "30", "-i", img_file,',
+          )
 
           code = code.replace(
               '"-c:v", "libx264",',
               '"-vf", "zoompan=z=\'min(zoom+0.0003,1.025)\':x=\'iw/2-(iw/zoom/2)\':y=\'ih/2-(ih/zoom/2)\':d=1:s=1280x720:fps=30", "-c:v", "libx264",',
           )
 
-          # 3. تغيير سورة البداية حسب رقم التشغيل ليمر على كامل المصحف
           code = code.replace(
               "for surah in range(1, 115):",
               "run_num = int(os.environ.get('GITHUB_RUN_NUMBER', '1')); offset = ((run_num - 1) * 7) % 114\n    for surah in [((offset + i) % 114) + 1 for i in range(114)]:",
@@ -69,7 +68,7 @@ jobs:
 
           p.write_text(code, encoding="utf-8")
           print("stream.py patched successfully!")
-          PY
+          EOF
           python3 -m py_compile stream.py
 
       - name: Start stream
