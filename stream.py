@@ -13,9 +13,11 @@ from PIL import Image, ImageDraw, ImageFont, features
 STREAM_KEY = os.environ["YOUTUBE_STREAM_KEY"].strip()
 if not STREAM_KEY:
     raise RuntimeError("YOUTUBE_STREAM_KEY is missing or empty")
-RTMP_URL = f"rtmp://https://youtube.com{STREAM_KEY}"
+
+YT_HOST = "https://youtube.com"
+RTMP_URL = "rtmp://" + YT_HOST + "/live2/" + STREAM_KEY
 API_HOST = "api.alquran.cloud"
-API_BASE = f"https://{API_HOST}/v1/surah"
+API_BASE = "https://" + API_HOST + "/v1/surah"
 FONT_PATH = "/usr/share/fonts/truetype/amiri/Amiri-Regular.ttf"
 
 HAS_RAQM = features.check("raqm")
@@ -27,7 +29,6 @@ GOLD_BRIGHT = (238, 198, 104)
 SHADOW_COLOR = (2, 8, 7)
 BG_COLOR = (7, 20, 17)
 
-# قائمة القراء الآمنين والمستقرين لتجنب مطالبات حقوق النشر Content ID
 ROTATION = [
     {"audio_edition": "ar.husary", "text_edition": "quran-uthmani", "label": "محمود خليل الحصري - حفص عن عاصم"},
     {"audio_edition": "ar.minshawi", "text_edition": "quran-uthmani", "label": "محمد صديق المنشاوي - حفص عن عاصم"},
@@ -110,7 +111,8 @@ def draw_background(draw):
 
     draw_gold_frame(draw)
 
-FRAME_URL = "https://cloudfront.net"
+CDN_HOST = "d26e3f10zvrezp.cloudfront.net"
+FRAME_URL = "https://" + CDN_HOST + "/Gallery/5c0545b8-e510-4788-84c1-61ec7d430743-576x1024.webp"
 
 try:
     req = urllib.request.Request(FRAME_URL, headers={"User-Agent": "Mozilla/5.0"})
@@ -158,7 +160,6 @@ def render_ayah(text, surah_name, ayah_num, label, tafsir_text, out_path):
     font_left = ImageFont.truetype(FONT_PATH, 20)
     font_right = ImageFont.truetype(FONT_PATH, 21)
 
-    # Right panel: x from 980 to 1165
     right_x = 1165
     draw_rtl_at(draw, "القرآن الكريم", right_x, 150, font_right, GOLD_SOFT, shadow=True)
     draw_rtl_at(draw, surah_name, right_x, 220, font_right, GOLD_BRIGHT, shadow=True)
@@ -171,7 +172,6 @@ def render_ayah(text, surah_name, ayah_num, label, tafsir_text, out_path):
         draw_rtl_at(draw, rline, right_x, ry, font_right, GOLD_SOFT, shadow=True)
         ry += 30
 
-    # Middle panel: x from 330 to 950
     mid_x = 940
     ayah_lines = textwrap.wrap(text, width=28, break_long_words=False, break_on_hyphens=False)
     my = 360 - (len(ayah_lines) * 32)
@@ -179,7 +179,6 @@ def render_ayah(text, surah_name, ayah_num, label, tafsir_text, out_path):
         draw_rtl_at(draw, line, mid_x, my, font_ayah, GOLD_TEXT, shadow=True)
         my += 64
 
-    # Left panel: x from 115 to 300
     left_x = 300
     tafsir_lines = ["التفسير الميسّر"]
     if tafsir_text:
@@ -198,42 +197,42 @@ def render_ayah(text, surah_name, ayah_num, label, tafsir_text, out_path):
 
     img.save(out_path)
 
-# تحديد سورة البداية والقارئ بناءً على رقم التشغيل التلقائي ليمر البث على كامل المصحف
-run_num = int(os.environ.get("GITHUB_RUN_NUMBER", "1"))
-start_offset = ((run_num - 1) * 7) % 114
-surah_order = [((start_offset + i) % 114) + 1 for i in range(114)]
-turn = run_num - 1
+def main():
+    run_num = int(os.environ.get("GITHUB_RUN_NUMBER", "1"))
+    start_offset = ((run_num - 1) * 7) % 114
+    surah_order = [((start_offset + i) % 114) + 1 for i in range(114)]
+    turn = run_num - 1
 
-print(f"Run #{run_num}: Starting from Surah #{surah_order[0]}", flush=True)
+    print(f"Run #{run_num}: Starting from Surah #{surah_order[0]}", flush=True)
 
-while True:
-    for surah in surah_order:
-        item = ROTATION[turn % len(ROTATION)]
-        turn += 1
-        try:
-            audio_data = fetch_json(f"{API_BASE}/{surah}/{item['audio_edition']}")
-            text_data = fetch_json(f"{API_BASE}/{surah}/{item['text_edition']}")
+    while True:
+        for surah in surah_order:
+            item = ROTATION[turn % len(ROTATION)]
+            turn += 1
             try:
-                tafsir_data = fetch_json(f"{API_BASE}/{surah}/ar.muyassar")
-                tafsir_ayahs = tafsir_data.get("ayahs", [])
-            except Exception:
-                tafsir_ayahs = []
-        except Exception as e:
-            print(f"API error on surah {surah}: {e}", flush=True)
-            time.sleep(5)
-            continue
+                audio_data = fetch_json(f"{API_BASE}/{surah}/{item['audio_edition']}")
+                text_data = fetch_json(f"{API_BASE}/{surah}/{item['text_edition']}")
+                try:
+                    tafsir_data = fetch_json(f"{API_BASE}/{surah}/ar.muyassar")
+                    tafsir_ayahs = tafsir_data.get("ayahs", [])
+                except Exception:
+                    tafsir_ayahs = []
+            except Exception as e:
+                print(f"API error on surah {surah}: {e}", flush=True)
+                time.sleep(5)
+                continue
 
-        surah_name = text_data["name"]
-        print(f"Streaming surah {surah} ({item['audio_edition']}) | ayahs={len(audio_data.get('ayahs', []))}", flush=True)
+            surah_name = text_data["name"]
+            print(f"Streaming surah {surah} ({item['audio_edition']}) | ayahs={len(audio_data.get('ayahs', []))}", flush=True)
 
-        for idx, (a_ayah, t_ayah) in enumerate(zip(audio_data["ayahs"], text_data["ayahs"])):
-            tafsir_text = ""
-            if idx < len(tafsir_ayahs):
-                tafsir_text = tafsir_ayahs[idx].get("text", "")
+            for idx, (a_ayah, t_ayah) in enumerate(zip(audio_data["ayahs"], text_data["ayahs"])):
+                tafsir_text = tafsir_ayahs[idx].get("text", "") if idx < len(tafsir_ayahs) else ""
 
-            with tempfile.TemporaryDirectory() as tmp:
-                img_file = os.path.join(tmp, "frame.png")
-                audio_file = os.path.join(tmp, "ayah.mp3")
-                render_ayah(t_ayah["text"], surah_name, t_ayah["numberInSurah"], item["label"], tafsir_text, img_file)
+                with tempfile.TemporaryDirectory() as tmp:
+                    img_file = os.path.join(tmp, "frame.png")
+                    audio_file = os.path.join(tmp, "ayah.mp3")
+                    render_ayah(t_ayah["text"], surah_name, t_ayah["numberInSurah"], item["label"], tafsir_text, img_file)
 
-                audio_urls = []
+                    audio_urls = []
+                    if a_ayah.get("audio"):
+                        audio_urls.append(a_ayah["audio"])
